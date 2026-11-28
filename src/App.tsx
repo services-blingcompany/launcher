@@ -489,6 +489,7 @@ export default function App() {
       ? { percent: licencias.descargas[s.licenseKey].percent }
       : null,
     bajando: s.licenseKey ? !!licencias.bajando[s.licenseKey] : false,
+    instalando: s.licenseKey ? !!licencias.instalando[s.licenseKey] : false,
     error: s.licenseKey ? licencias.errores[s.licenseKey] || null : null,
     onDescargar: descargarApp,
     onInstalar: instalarApp,

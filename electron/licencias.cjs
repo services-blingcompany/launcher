@@ -1,6 +1,6 @@
 "use strict";
 
-const { app, net, ipcMain, BrowserWindow, shell } = require("electron");
+const { app, net, ipcMain, BrowserWindow, dialog, shell } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
@@ -22,8 +22,9 @@ const { esAliasRequerido } = require("./paseNavegador.cjs");
  * directo del bucket y recién tras verificar el sha256 informado queda
  * guardada en `userData/apps/{key}/` con su manifest.
  *
- * La app descargada es un instalador (NSIS): "instalar" es ejecutarlo; en
- * cuanto aparezca el exe instalado, se le entrega su ticket de licencia.
+ * La app descargada es un instalador (NSIS): "instalar" es correrlo en modo
+ * pasivo (y de actualización si ya estaba) y esperar a que termine; después
+ * la UI abre la app con su ticket de licencia.
  *
  * Apertura de la app nativa (el contable no tiene sesión propia): se pide
  * un ticket al backend con la sesión del launcher (POST .../ticket), se
@@ -391,9 +392,12 @@ function avisoEjecutable(key, presente) {
 }
 
 /**
- * Tras lanzar el instalador: espera a que NSIS copie el exe (suele
- * autoabrirlo) y en ese caso avisa a la UI y le entrega el ticket solo —
- * si la app quedó corriendo sin ticket, la entrega es por second-instance.
+ * Sólo si el instalador tuvo que abrirse con el asistente (sin poder esperar
+ * su fin) y era la primera instalación: espera a que NSIS copie el exe y en
+ * ese caso avisa a la UI y le entrega el ticket solo — si la app quedó
+ * corriendo sin ticket, la entrega es por second-instance. En una
+ * actualización el exe ya existe: esperarlo abriría la versión vieja en
+ * medio de la instalación.
  */
 function vigilarEjecutable(key) {
   const inicio = Date.now();
@@ -474,14 +478,104 @@ function fijar(key, version) {
   }
 }
 
-/** Ejecuta el instalador ya descargado (NSIS decide cuándo termina). */
-async function instalar(key) {
+/** ¿La app nativa está abierta en la PC? (false si no se puede saber) */
+function corriendo(key) {
+  const exe = logica.exeDe(key);
+  if (process.platform !== "win32" || !exe) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    execFile(
+      "tasklist",
+      ["/FI", `IMAGENAME eq ${exe}`, "/FO", "CSV", "/NH"],
+      { windowsHide: true, timeout: 5000 },
+      (err, salida) => resolve(!err && logica.exeEnTasklist(salida, exe)),
+    );
+  });
+}
+
+/**
+ * Corre el instalador y espera a que termine. Resuelve con su código de
+ * salida, o null si no se pudo lanzar (por ejemplo, si Windows pide
+ * permisos de administrador, que spawn no sabe pedir).
+ */
+function correrInstalador(archivo, args) {
+  return new Promise((resolve) => {
+    let listo = false;
+    const fin = (codigo) => {
+      if (listo) return;
+      listo = true;
+      resolve(codigo);
+    };
+    try {
+      const hijo = spawn(archivo, args, { stdio: "ignore", windowsHide: false });
+      hijo.on("error", () => fin(null));
+      hijo.on("exit", (codigo) => fin(typeof codigo === "number" ? codigo : null));
+    } catch {
+      fin(null);
+    }
+  });
+}
+
+/** Keys cuyo instalador está corriendo (no se lanza dos veces a la vez). */
+const instalando = new Set();
+
+/**
+ * Instala la app ya descargada y espera a que el instalador termine.
+ *
+ * Corre en modo pasivo (sólo la barra de progreso) y, si la app ya estaba,
+ * en modo actualización: no muestra el desinstalador de la versión vieja ni
+ * su casilla de borrar los datos. Si la app está abierta, el instalador la
+ * cierra solo, así que antes se le pregunta a la persona.
+ *
+ * Devuelve { ok, codigo?, abrir? }: con abrir, la UI abre la app con su
+ * ticket (y maneja ahí el límite de equipos o los errores).
+ */
+async function instalar(key, ventana = null) {
   const guardado = instalado(key);
-  if (!guardado) return false;
-  const error = await shell.openPath(guardado.archivo);
-  if (error) return false; // openPath resuelve con "" cuando abrió bien
-  vigilarEjecutable(key);
-  return true;
+  if (!guardado) return { ok: false, codigo: "no-descargada" };
+  if (instalando.has(key)) return { ok: false, codigo: "instalando" };
+  instalando.add(key);
+  try {
+    const actualizacion = Boolean(ejecutable(key));
+    if (actualizacion && (await corriendo(key))) {
+      const opciones = {
+        type: "question",
+        buttons: ["Cerrar y actualizar", "Cancelar"],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+        title: "Bling Launcher",
+        message: `${String(logica.exeDe(key)).replace(/\.exe$/i, "")} está abierta`,
+        detail:
+          "Para instalar la actualización se va a cerrar. Si estás trabajando, " +
+          "terminá lo que estás haciendo antes de seguir. Tus datos quedan en la PC.",
+      };
+      const { response } = ventana
+        ? await dialog.showMessageBox(ventana, opciones)
+        : await dialog.showMessageBox(opciones);
+      if (response !== 0) return { ok: false, codigo: "cancelada" };
+    }
+
+    const codigo = await correrInstalador(
+      guardado.archivo,
+      logica.argumentosInstalador(actualizacion),
+    );
+    if (codigo === null) {
+      // No se pudo lanzar directo: se abre como antes (con el asistente)
+      // y, si era la primera vez, se espera a que aparezca el exe.
+      const error = await shell.openPath(guardado.archivo);
+      if (error) return { ok: false, codigo: "instalacion" };
+      if (!actualizacion) vigilarEjecutable(key);
+      return { ok: true };
+    }
+
+    const resultado = logica.resultadoInstalador(codigo);
+    if (!resultado.ok) return resultado;
+    const presente = Boolean(ejecutable(key));
+    avisoEjecutable(key, presente);
+    return { ok: true, abrir: presente };
+  } finally {
+    instalando.delete(key);
+  }
 }
 
 /** Registra el IPC del módulo (el renderer sólo llega hasta acá). */
@@ -496,7 +590,9 @@ function init() {
     fijar(String(key ?? ""), typeof version === "string" ? version : null),
   );
   ipcMain.handle("licencias:instalado", (_event, key) => instalado(String(key ?? "")));
-  ipcMain.handle("licencias:instalar", (_event, key) => instalar(String(key ?? "")));
+  ipcMain.handle("licencias:instalar", (event, key) =>
+    instalar(String(key ?? ""), BrowserWindow.fromWebContents(event.sender)),
+  );
   // reemplazar: id del equipo a liberar para abrir en éste (límite de equipos).
   ipcMain.handle("licencias:abrir", (_event, key, reemplazar) =>
     abrir(String(key ?? ""), Number.isInteger(reemplazar) ? reemplazar : null),

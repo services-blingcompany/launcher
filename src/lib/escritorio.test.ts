@@ -120,3 +120,28 @@ describe("versión elegida a mano (volver atrás)", () => {
     expect(estadoEscritorio(svc({ licencia: lic() }), { ...base, instalada: "1.2.18" })).toBe("desactualizada");
   });
 });
+
+describe("instalando", () => {
+  it("mientras corre el instalador manda sobre los demás estados", () => {
+    const s = svc({ licencia: lic({ versions: { "win-x64": "1.2.1" } }) });
+    expect(estadoEscritorio(s, { version: "1.2.1", guardada: "1.2.1", instalando: true })).toBe(
+      "instalando",
+    );
+    expect(
+      estadoEscritorio(s, {
+        version: "1.2.1",
+        guardada: "1.2.1",
+        ejecutable: true,
+        instalada: "1.2.0",
+        instalando: true,
+      }),
+    ).toBe("instalando");
+  });
+
+  it("una actualización avisa que los datos se conservan", () => {
+    expect(textoEstado("instalando", { instalada: "1.2.0", version: "1.2.1" })).toBe(
+      "Instalando en esta PC… tus datos se conservan",
+    );
+    expect(textoEstado("instalando", {})).toBe("Instalando la app de PC…");
+  });
+});

@@ -131,6 +131,47 @@ function ejecutablesPara(key, raices) {
 }
 
 /**
+ * Argumentos con los que el launcher corre el instalador NSIS de Tauri.
+ *
+ * - `/P` (pasivo): sin asistente, sólo la barra de progreso; termina solo.
+ *   Así no queda una ventana esperando un clic detrás del launcher.
+ * - `/UPDATE` (sólo si la app ya está instalada): instala encima sin pasar
+ *   por el desinstalador de la versión vieja (que ofrece «Eliminar los datos
+ *   de aplicación») y conserva los accesos directos. No va en la primera
+ *   instalación: en modo actualización NSIS no instala WebView2.
+ */
+function argumentosInstalador(actualizacion) {
+  return actualizacion ? ["/P", "/UPDATE"] : ["/P"];
+}
+
+/**
+ * Código de salida del instalador → resultado para la UI. NSIS sale con 0
+ * si terminó; 1 si se canceló y 2 si se abortó (por ejemplo, no pudo cerrar
+ * la app abierta).
+ */
+function resultadoInstalador(codigoSalida) {
+  return codigoSalida === 0 ? { ok: true } : { ok: false, codigo: "instalacion" };
+}
+
+/**
+ * ¿La salida de `tasklist /FI "IMAGENAME eq <exe>" /FO CSV /NH` muestra el
+ * exe corriendo? Sin depender del idioma de Windows: si no hay ninguno,
+ * tasklist sólo imprime un aviso, nunca una fila CSV con el nombre.
+ */
+function exeEnTasklist(salida, exe) {
+  const buscado = `"${String(exe).toLowerCase()}",`;
+  return String(salida ?? "")
+    .split(/\r?\n/)
+    .some((linea) => linea.trim().toLowerCase().startsWith(buscado));
+}
+
+/** Nombre del exe instalado de una app nativa (para buscarlo corriendo), o null. */
+function exeDe(key) {
+  const def = APPS_NATIVAS[key];
+  return def ? def.exe : null;
+}
+
+/**
  * Argumento con el que se spawn-ea la app nativa: le dice por dónde pedirle
  * el ticket al launcher (canal local de un solo uso en 127.0.0.1). El
  * nonce no es un secreto de valor: sólo autoriza esa entrega puntual.
@@ -168,6 +209,10 @@ module.exports = {
   ejecutablesPara,
   claveDesinstalacion,
   leerDisplayVersion,
+  argumentosInstalador,
+  resultadoInstalador,
+  exeEnTasklist,
+  exeDe,
   argumentoTicket,
   appDeArgumentos,
 };

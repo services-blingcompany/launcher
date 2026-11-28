@@ -25,6 +25,7 @@ export default function ServiceRow({
   selected = false,
   descarga = null,
   bajando = null,
+  instalando = null,
   guardada = null,
   ejecutable = null,
   instalada = null,
@@ -38,6 +39,8 @@ export default function ServiceRow({
   /** Progreso de descarga del binario (null si no hay). */
   descarga?: { percent: number } | null;
   bajando?: boolean | null;
+  /** ¿Está corriendo el instalador de la app de PC? */
+  instalando?: boolean | null;
   /** Versión del binario ya guardada en disco (null si no hay). */
   guardada?: string | null;
   /** ¿La app nativa está instalada en la PC (exe presente)? */
@@ -52,7 +55,15 @@ export default function ServiceRow({
 } & AccionesServicio) {
   const Icon = ICONOS_SERVICIO[service.icon];
   const disponible = service.status === "available";
-  const estado = estadoEscritorio(service, { version, guardada, ejecutable, instalada, bajando, fijada });
+  const estado = estadoEscritorio(service, {
+    version,
+    guardada,
+    ejecutable,
+    instalada,
+    bajando,
+    instalando,
+    fijada,
+  });
   const percent = descarga?.percent ?? 0;
   const vigencia =
     service.licenseKey && service.licencia ? vigenciaDe(service.licencia) : null;

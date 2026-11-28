@@ -98,7 +98,7 @@ contextBridge.exposeInMainWorld("bling", {
   licenciasFijar: (key, version) => ipcRenderer.invoke("licencias:fijar", key, version),
   /** Versión descargada en disco de una app ({ version, archivo } o null). */
   licenciasInstalado: (key) => ipcRenderer.invoke("licencias:instalado", key),
-  /** Ejecuta el instalador ya descargado. Devuelve true si arrancó. */
+  /** Instala la app descargada y espera a que termine ({ ok, codigo?, abrir? }). */
   licenciasInstalar: (key) => ipcRenderer.invoke("licencias:instalar", key),
   /** Abre la app nativa instalada con su ticket de licencia. */
   licenciasAbrir: (key, reemplazar) => ipcRenderer.invoke("licencias:abrir", key, reemplazar),

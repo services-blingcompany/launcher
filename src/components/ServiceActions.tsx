@@ -64,6 +64,7 @@ export function accionPrincipal(
       acciones.onDescargar?.(service);
       return;
     case "descargando":
+    case "instalando":
       return;
     default:
       acciones.onWeb(service);
@@ -221,6 +222,13 @@ export function BotonesServicio({
           <Boton label="Descargando la app de PC" principal destacado={grande} deshabilitado>
             <LoaderCircle size={tam} className="animate-spin" />
             Descargando {percent} %
+          </Boton>
+        );
+      case "instalando":
+        return (
+          <Boton label="Instalando la app de PC" principal destacado={grande} deshabilitado>
+            <LoaderCircle size={tam} className="animate-spin" />
+            Instalando…
           </Boton>
         );
       default:

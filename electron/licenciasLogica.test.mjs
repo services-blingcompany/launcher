@@ -9,6 +9,10 @@ const {
   integridadOk,
   parsearManifest,
   ejecutablesPara,
+  argumentosInstalador,
+  resultadoInstalador,
+  exeEnTasklist,
+  exeDe,
   argumentoTicket,
   appDeArgumentos,
 } = logica;
@@ -119,6 +123,59 @@ describe("ejecutablesPara", () => {
     expect(ejecutablesPara("noticias", ["C:/x"])).toEqual([]);
     expect(ejecutablesPara("../etc", ["C:/x"])).toEqual([]);
     expect(ejecutablesPara("", ["C:/x"])).toEqual([]);
+  });
+});
+
+describe("argumentosInstalador", () => {
+  it("una actualización corre pasiva y sin pasar por el desinstalador (/UPDATE)", () => {
+    expect(argumentosInstalador(true)).toEqual(["/P", "/UPDATE"]);
+  });
+
+  it("la primera instalación es pasiva pero sin /UPDATE (que saltea WebView2)", () => {
+    expect(argumentosInstalador(false)).toEqual(["/P"]);
+  });
+});
+
+describe("resultadoInstalador", () => {
+  it("sólo la salida 0 es una instalación terminada", () => {
+    expect(resultadoInstalador(0)).toEqual({ ok: true });
+    expect(resultadoInstalador(1)).toEqual({ ok: false, codigo: "instalacion" });
+    expect(resultadoInstalador(2)).toEqual({ ok: false, codigo: "instalacion" });
+    expect(resultadoInstalador(null)).toEqual({ ok: false, codigo: "instalacion" });
+  });
+});
+
+describe("exeEnTasklist", () => {
+  it("encuentra la fila CSV del exe (sin importar mayúsculas)", () => {
+    const salida = '"Bling Contable.exe","10432","Console","1","98.120 K"\r\n';
+    expect(exeEnTasklist(salida, "Bling Contable.exe")).toBe(true);
+    expect(exeEnTasklist(salida.toUpperCase(), "Bling Contable.exe")).toBe(true);
+  });
+
+  it("el aviso de «no hay tareas» no cuenta, en cualquier idioma", () => {
+    expect(
+      exeEnTasklist("INFO: No tasks are running which match the specified criteria.", "Bling Contable.exe"),
+    ).toBe(false);
+    expect(
+      exeEnTasklist(
+        "INFORMACIÓN: no hay tareas ejecutándose que coincidan con los criterios especificados.",
+        "Bling Contable.exe",
+      ),
+    ).toBe(false);
+    expect(exeEnTasklist("", "Bling Contable.exe")).toBe(false);
+    expect(exeEnTasklist(null, "Bling Contable.exe")).toBe(false);
+  });
+
+  it("otro exe con nombre parecido no cuenta", () => {
+    const salida = '"Bling Contable Helper.exe","10432","Console","1","9.120 K"';
+    expect(exeEnTasklist(salida, "Bling Contable.exe")).toBe(false);
+  });
+});
+
+describe("exeDe", () => {
+  it("da el exe de las apps nativas y null para las demás", () => {
+    expect(exeDe("contable")).toBe("Bling Contable.exe");
+    expect(exeDe("noticias")).toBe(null);
   });
 });
 

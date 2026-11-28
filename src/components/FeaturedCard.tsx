@@ -21,6 +21,7 @@ export default function FeaturedCard({
   selected = false,
   descarga = null,
   bajando = null,
+  instalando = null,
   guardada = null,
   ejecutable = null,
   instalada = null,
@@ -33,6 +34,8 @@ export default function FeaturedCard({
   selected?: boolean;
   descarga?: { percent: number } | null;
   bajando?: boolean | null;
+  /** ¿Está corriendo el instalador de la app de PC? */
+  instalando?: boolean | null;
   guardada?: string | null;
   ejecutable?: boolean | null;
   /** Versión instalada de la app nativa (null si no se sabe). */
@@ -44,7 +47,15 @@ export default function FeaturedCard({
 } & AccionesServicio) {
   const Icon = ICONOS_SERVICIO[service.icon];
   const disponible = service.status === "available";
-  const estado = estadoEscritorio(service, { version, guardada, ejecutable, instalada, bajando, fijada });
+  const estado = estadoEscritorio(service, {
+    version,
+    guardada,
+    ejecutable,
+    instalada,
+    bajando,
+    instalando,
+    fijada,
+  });
   const percent = descarga?.percent ?? 0;
   const vigencia =
     service.licenseKey && service.licencia ? vigenciaDe(service.licencia) : null;

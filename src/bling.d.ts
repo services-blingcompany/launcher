@@ -167,6 +167,15 @@ export type LicenciaProgreso = {
 /** App descargada en disco, lista para instalar. */
 export type LicenciaInstalada = { version: string; archivo: string };
 
+/** Resultado de instalar la app descargada (el main espera a que termine). */
+export type LicenciaInstalarResult = {
+  ok: boolean;
+  /** no-descargada | instalando | cancelada | instalacion */
+  codigo?: string;
+  /** Terminó y el exe está en la PC: la UI la abre con su ticket. */
+  abrir?: boolean;
+};
+
 /** Equipo de la persona (límite de equipos por plan). */
 export type EquipoCuenta = {
   id: number;
@@ -332,8 +341,8 @@ interface BlingApi {
   licenciasFijar(key: string, version: string | null): Promise<boolean>;
   /** Versión descargada en disco de una app, o null. */
   licenciasInstalado(key: string): Promise<LicenciaInstalada | null>;
-  /** Ejecuta el instalador ya descargado. */
-  licenciasInstalar(key: string): Promise<boolean>;
+  /** Instala la app descargada (pasivo; sin desinstalar si es actualización) y espera el fin. */
+  licenciasInstalar(key: string): Promise<LicenciaInstalarResult>;
   /** Abre la app nativa instalada con su ticket de licencia. */
   /** reemplazar: id del equipo a liberar para abrir en éste. */
   licenciasAbrir(key: string, reemplazar?: number): Promise<LicenciaAbrirResult>;

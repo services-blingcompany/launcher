@@ -13,6 +13,7 @@ import type { Service } from "../data/services";
  * - `instalada`           está instalada y al día (o no se sabe su versión).
  * - `desactualizada`      instalada, pero el catálogo tiene una versión más nueva.
  * - `actualizacion-lista` la versión nueva ya se bajó: falta instalarla.
+ * - `instalando`          el instalador está corriendo (primera vez o actualización).
  */
 export type EstadoEscritorio =
   | "web"
@@ -22,7 +23,8 @@ export type EstadoEscritorio =
   | "descargada"
   | "instalada"
   | "desactualizada"
-  | "actualizacion-lista";
+  | "actualizacion-lista"
+  | "instalando";
 
 export type DatosEscritorio = {
   /** Versión disponible para esta plataforma (null si no hay binario). */
@@ -34,6 +36,8 @@ export type DatosEscritorio = {
   /** Versión instalada según su instalador (null si no se sabe). */
   instalada?: string | null;
   bajando?: boolean | null;
+  /** ¿Está corriendo el instalador? */
+  instalando?: boolean | null;
   /** Versión elegida a mano para volver atrás: mientras esté, no se ofrece actualizar. */
   fijada?: string | null;
 };
@@ -57,6 +61,7 @@ export function esMasNueva(nueva: string, actual: string): boolean {
 
 export function estadoEscritorio(service: Service, datos: DatosEscritorio): EstadoEscritorio {
   if (!service.licenseKey) return "web";
+  if (datos.instalando) return "instalando";
   const licencia = service.licencia;
 
   if (datos.ejecutable) {
@@ -104,6 +109,9 @@ export function textoEstado(
       return "Descargada · falta instalarla";
     case "descargando":
       return `Descargando la app de PC… ${percent} %`;
+    case "instalando":
+      // Puede ser una actualización o volver a una anterior: sin versión.
+      return instalada ? "Instalando en esta PC… tus datos se conservan" : "Instalando la app de PC…";
     case "para-descargar":
       return "No está en esta PC · descargala para usarla sin el navegador";
     default:

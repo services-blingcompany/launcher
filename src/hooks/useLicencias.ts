@@ -21,6 +21,9 @@ const MENSAJES: Record<string, string> = {
   integridad: "El archivo no pasó la verificación y se descartó.",
   "en-curso": "Ya se está descargando.",
   "no-instalada": "La app todavía no está instalada en tu PC.",
+  "no-descargada": "Descargá la app antes de instalarla.",
+  instalando: "Ya se está instalando.",
+  instalacion: "La instalación no terminó. Probá de nuevo.",
   "limite-equipos": "Tu plan no permite abrir la app en más equipos.",
   "escritorio-remoto":
     "Con tu plan, las apps no se abren por Escritorio Remoto. Abrila sentado en la PC.",
@@ -46,6 +49,8 @@ export function useLicencias(user: BlingUser | null) {
   const [plataforma, setPlataforma] = useState("win-x64");
   const [descargas, setDescargas] = useState<Record<string, EstadoDescarga>>({});
   const [bajando, setBajando] = useState<Record<string, boolean>>({});
+  /** Apps cuyo instalador está corriendo (el main espera a que termine). */
+  const [instalando, setInstalando] = useState<Record<string, boolean>>({});
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [guardadas, setGuardadas] = useState<Record<string, LicenciaInstalada>>({});
   const [ejecutables, setEjecutables] = useState<Record<string, boolean>>({});
@@ -217,31 +222,6 @@ export function useLicencias(user: BlingUser | null) {
     return r;
   }, []);
 
-  /** Ejecuta el instalador ya descargado. */
-  const instalar = useCallback(async (key: string) => {
-    await window.bling.licenciasInstalar(key);
-  }, []);
-
-  /**
-   * Baja e instala una versión elegida (por ejemplo, una anterior si la nueva
-   * falla). Una anterior queda fijada; volver a la última la suelta.
-   */
-  const instalarVersion = useCallback(
-    async (key: string, version: string, ultima: boolean) => {
-      const r = await descargar(key, version);
-      if (!r.ok) return r;
-      await window.bling.licenciasFijar(key, ultima ? null : version);
-      setFijadas((prev) => {
-        if (!ultima) return { ...prev, [key]: version };
-        const { [key]: _sacada, ...resto } = prev;
-        return resto;
-      });
-      await window.bling.licenciasInstalar(key);
-      return r;
-    },
-    [descargar],
-  );
-
   /**
    * Abre la app nativa instalada en la PC con su ticket de licencia (el
    * main pide el ticket, monta el canal local y la spawnea).
@@ -261,6 +241,58 @@ export function useLicencias(user: BlingUser | null) {
     }
     return r;
   }, []);
+
+  /**
+   * Instala la app descargada y espera a que el instalador termine (el main
+   * lo corre en modo pasivo y, si ya estaba instalada, sin desinstalar la
+   * versión vieja). Al terminar la abre con su ticket.
+   */
+  const instalar = useCallback(
+    async (key: string) => {
+      setInstalando((prev) => ({ ...prev, [key]: true }));
+      setErrores((prev) => ({ ...prev, [key]: "" }));
+      try {
+        const r = await window.bling.licenciasInstalar(key);
+        if (!r.ok) {
+          // Cancelar el aviso de «la app está abierta» no es un error.
+          if (r.codigo !== "cancelada") {
+            setErrores((prev) => ({ ...prev, [key]: mensajeDeError(r.codigo ?? "instalacion") }));
+          }
+          return r;
+        }
+        releerVersiones([key]);
+        if (r.abrir) {
+          setEjecutables((prev) => ({ ...prev, [key]: true }));
+          await abrir(key);
+        }
+        return r;
+      } finally {
+        setInstalando((prev) => ({ ...prev, [key]: false }));
+      }
+    },
+    [abrir, releerVersiones],
+  );
+
+  /**
+   * Baja e instala una versión elegida (por ejemplo, una anterior si la nueva
+   * falla). Una anterior queda fijada; volver a la última la suelta.
+   */
+  const instalarVersion = useCallback(
+    async (key: string, version: string, ultima: boolean) => {
+      const r = await descargar(key, version);
+      if (!r.ok) return r;
+      await window.bling.licenciasFijar(key, ultima ? null : version);
+      setFijadas((prev) => {
+        if (!ultima) return { ...prev, [key]: version };
+        const { [key]: _sacada, ...resto } = prev;
+        return resto;
+      });
+      await instalar(key);
+      return r;
+    },
+    [descargar, instalar],
+  );
+
   const cerrarLimiteEquipos = useCallback(() => setLimiteEquipos(null), []);
 
   return {
@@ -268,6 +300,7 @@ export function useLicencias(user: BlingUser | null) {
     plataforma,
     descargas,
     bajando,
+    instalando,
     errores,
     guardadas,
     ejecutables,
