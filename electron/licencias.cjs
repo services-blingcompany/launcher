@@ -506,7 +506,10 @@ function correrInstalador(archivo, args) {
       resolve(codigo);
     };
     try {
-      const hijo = spawn(archivo, args, { stdio: "ignore", windowsHide: false });
+      // detached: sin esto, en Windows el hijo queda en el job de Node y
+      // muere si el launcher se cierra, dejando la instalación por la mitad.
+      // Igual se recibe su "exit" mientras el launcher siga abierto.
+      const hijo = spawn(archivo, args, { stdio: "ignore", windowsHide: false, detached: true });
       hijo.on("error", () => fin(null));
       hijo.on("exit", (codigo) => fin(typeof codigo === "number" ? codigo : null));
     } catch {
