@@ -9,6 +9,15 @@ release sale documentada sin tocar nada a mano.
 Formato de cada secciÃ³n: el encabezado debe empezar con `## [X.Y.Z]`,
 tal cual. Lo que hay debajo (hasta el prÃ³ximo `## `) va al release.
 
+## [1.29.1]
+
+- Apps de PC: actualizar ya no pasa por el desinstalador de la versión
+  vieja. Se ve solo la barra de progreso, y la app se abre sola en la
+  versión nueva cuando termina.
+- Si cerrás el launcher mientras se instala una app, la instalación
+  termina igual. Y las apps de PC que abriste siguen abiertas aunque
+  cierres el launcher.
+
 ## [1.29.0]
 
 - Apps de PC: «Otras versiones» en la fila de una app instalada. Si la
