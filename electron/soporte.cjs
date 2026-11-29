@@ -95,7 +95,8 @@ async function nuevo(payload) {
   if (!logica.capturasValidas(capturas)) return { ok: false, codigo: "capturas", detalle: null };
   try {
     const r = await pedir("/api/v1/tickets", "POST", {
-      type: "support",
+      // Una consulta o problema ("support") o una idea para mejorar ("suggestion").
+      type: payload && payload.tipo === "suggestion" ? "suggestion" : "support",
       // El título lo deriva el backend del propio mensaje.
       description: logica.descripcionConDatos(mensaje, payload && payload.datosEquipo),
       ...(capturas.length ? { attachments: capturas } : {}),

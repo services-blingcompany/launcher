@@ -232,6 +232,7 @@ export function useSoporte() {
       mensaje: string,
       archivos: File[],
       compartirDatos: boolean,
+      tipo: "support" | "suggestion" = "support",
     ): Promise<SoporteTicket | null> => {
       setEnviando(true);
       setError(null);
@@ -240,6 +241,7 @@ export function useSoporte() {
         if (!capturas) return null;
         const r = await window.bling.soporteNuevo({
           mensaje,
+          tipo,
           datosEquipo: compartirDatos && datosEquipo ? datosEquipo : null,
           capturas,
         });

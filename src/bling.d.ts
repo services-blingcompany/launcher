@@ -367,6 +367,8 @@ interface BlingApi {
   /** Abre un ticket con el primer mensaje; el título lo deriva el backend. */
   soporteNuevo(payload: {
     mensaje: string;
+    /** Consulta o problema (por defecto) o una sugerencia. */
+    tipo?: "support" | "suggestion";
     /** Bloque de datos del equipo si el usuario ofreció compartirlos. */
     datosEquipo?: string | null;
     /** Hasta 4 capturas ya subidas con soporteSubir. */

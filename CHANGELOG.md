@@ -9,6 +9,11 @@ release sale documentada sin tocar nada a mano.
 Formato de cada secciÃ³n: el encabezado debe empezar con `## [X.Y.Z]`,
 tal cual. Lo que hay debajo (hasta el prÃ³ximo `## `) va al release.
 
+## [1.30.0]
+
+- Soporte: al abrir un ticket nuevo elegís si es «Consulta o problema» o
+  «Sugerencia». Las sugerencias le llegan al equipo como tales.
+
 ## [1.29.1]
 
 - Apps de PC: actualizar ya no pasa por el desinstalador de la versión

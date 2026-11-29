@@ -98,6 +98,8 @@ export default function SupportPanel({
   const [borrador, setBorrador] = useState("");
   const [borradorNuevo, setBorradorNuevo] = useState("");
   const [compartirDatos, setCompartirDatos] = useState(false);
+  /** Qué abre el ticket nuevo: una consulta o problema, o una sugerencia. */
+  const [tipoNuevo, setTipoNuevo] = useState<"support" | "suggestion">("support");
   /** Capturas elegidas y todavía no subidas (se suben al enviar). */
   const [pendientes, setPendientes] = useState<{ file: File; preview: string }[]>([]);
   const archivoRef = useRef<HTMLInputElement>(null);
@@ -179,15 +181,17 @@ export default function SupportPanel({
         texto,
         pendientes.map((p) => p.file),
         compartirDatos,
+        tipoNuevo,
       );
       if (creado) {
         setBorradorNuevo("");
         setCompartirDatos(false);
+        setTipoNuevo("support");
         limpiarPendientes();
         setComponiendo(false);
       }
     },
-    [borradorNuevo, enviando, nuevo, pendientes, compartirDatos, limpiarPendientes],
+    [borradorNuevo, enviando, nuevo, pendientes, compartirDatos, tipoNuevo, limpiarPendientes],
   );
 
   const enviarRespuesta = useCallback(
@@ -349,6 +353,29 @@ export default function SupportPanel({
             </header>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+              <div role="radiogroup" aria-label="Qué querés enviar" className="mb-4 flex gap-2">
+                {(
+                  [
+                    ["support", "Consulta o problema"],
+                    ["suggestion", "Sugerencia"],
+                  ] as const
+                ).map(([valor, etiqueta]) => (
+                  <button
+                    key={valor}
+                    type="button"
+                    role="radio"
+                    aria-checked={tipoNuevo === valor}
+                    onClick={() => setTipoNuevo(valor)}
+                    className={`rounded-full border px-3.5 py-1.5 text-xs transition-colors ${
+                      tipoNuevo === valor
+                        ? "border-[#ffcc00]/60 bg-[#ffcc00]/15 text-[#ffcc00]"
+                        : "border-white/10 bg-white/[0.04] text-white/60 hover:border-white/20 hover:text-white"
+                    }`}
+                  >
+                    {etiqueta}
+                  </button>
+                ))}
+              </div>
               <textarea
                 autoFocus
                 value={borradorNuevo}
@@ -356,7 +383,11 @@ export default function SupportPanel({
                 onPaste={onPegar}
                 maxLength={5000}
                 rows={7}
-                placeholder="Contanos qué pasó. Cuantos detalles mejor: qué hacías, qué esperabas y qué pasó."
+                placeholder={
+                  tipoNuevo === "suggestion"
+                    ? "Contanos tu idea: qué te gustaría que haga Bling y para qué lo usarías."
+                    : "Contanos qué pasó. Cuantos detalles mejor: qué hacías, qué esperabas y qué pasó."
+                }
                 className="w-full resize-none rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3.5 text-sm leading-relaxed text-white outline-none transition-colors placeholder:text-white/30 hover:border-white/20 focus:border-[#ffcc00]/40"
               />
 
