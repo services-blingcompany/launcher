@@ -370,12 +370,18 @@ async function abrir(key, reemplazar = null) {
   // La app renueva el ticket con la huella: sólo vale en este equipo.
   const canal = await crearCanalTicket({ ticket: t.ticket, expiresAt: t.expiresAt, huella: t.huella });
   try {
+    // detached: sin esto, en Windows la app queda en el job de Node y se
+    // cierra de golpe cuando se cierra el launcher (salir desde la bandeja,
+    // actualizarse o un cierre forzado). El ticket igual llega por el canal.
     const hijo = spawn(exe, [logica.argumentoTicket(canal.puerto, canal.nonce)], {
       stdio: "ignore",
+      windowsHide: false,
+      detached: true,
     });
     // Un error de spawn tardío no es un evento que se pueda ignorar: se
     // traga acá y el timeout del canal resuelve el resultado en false.
     hijo.on("error", () => {});
+    hijo.unref();
   } catch {
     void canal.llego; // el canal se cierra con su propio timeout
     return { ok: false, codigo: "red" };
