@@ -20,7 +20,10 @@ export type Service = {
   tagline: string;
   /** URL de producción. Vacío = todavía no sale (tarjeta "Próximamente"). */
   url?: string;
+  /** "app-*": el ícono propio de la app (bling-ui); el resto, de lucide. */
   icon:
+    | "app-contable"
+    | "app-jobs"
     | "calculator"
     | "briefcase"
     | "layout-dashboard"
@@ -59,7 +62,7 @@ export const SERVICES: Service[] = [
     name: "Contable",
     tagline: "Conciliación y gestión contable: en la web o instalado en tu PC.",
     url: "https://contable.bling.uy",
-    icon: "calculator",
+    icon: "app-contable",
     accentRgb: "34, 211, 238",
     accent: "text-cyan-400",
     licenseKey: "contable",
@@ -71,7 +74,7 @@ export const SERVICES: Service[] = [
     name: "Jobs",
     tagline: "Empleo sin vueltas: empresas identificadas y sueldo a la vista.",
     url: "https://jobs.bling.uy",
-    icon: "briefcase",
+    icon: "app-jobs",
     accentRgb: "16, 185, 129",
     accent: "text-emerald-400",
     status: "available",

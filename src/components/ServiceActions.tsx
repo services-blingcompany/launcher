@@ -14,11 +14,29 @@ import {
   ShoppingBag,
   TrendingUp,
 } from "lucide-react";
+import { IconoApp, type AppConIcono } from "@blingcompany/bling-ui/react";
 import type { Service } from "../data/services";
 import type { EstadoEscritorio } from "../lib/escritorio";
 
+type PropsIcono = { size?: number; className?: string; strokeWidth?: number };
+
+/**
+ * Ícono propio de una app de Bling (bling-ui), con la forma de un ícono de
+ * lucide (`size`, `className`). El trazo viene en el dibujo: `strokeWidth` no
+ * lo cambia. Contable se empasta debajo de 20 px, así que nunca va más chico.
+ */
+function iconoDeApp(app: AppConIcono) {
+  const Icono = ({ size = 24, className }: PropsIcono) => (
+    <IconoApp app={app} tam={app === "contable" ? Math.max(size, 20) : size} className={className} />
+  );
+  Icono.displayName = `IconoApp(${app})`;
+  return Icono;
+}
+
 /** Iconos del catálogo (los usan la fila y la tarjeta destacada). */
 export const ICONOS_SERVICIO = {
+  "app-contable": iconoDeApp("contable"),
+  "app-jobs": iconoDeApp("jobs"),
   calculator: Calculator,
   briefcase: Briefcase,
   "layout-dashboard": LayoutDashboard,

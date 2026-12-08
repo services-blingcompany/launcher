@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { SERVICES } from "./services";
 import { PAGINAS } from "../lib/cuenta";
+import { ICONOS_SERVICIO } from "../components/ServiceActions";
 
 /**
  * Contrato del catálogo con el proceso principal: todo URL que el launcher
@@ -32,6 +35,20 @@ describe("catálogo de servicios", () => {
     for (const servicio of SERVICES.filter((s) => s.status === "soon")) {
       expect(servicio.url, `${servicio.id} dice próximamente y tiene URL`).toBeUndefined();
     }
+  });
+
+  it("cada servicio tiene ícono; Contable y Jobs, el propio de la app", () => {
+    for (const servicio of SERVICES) {
+      expect(ICONOS_SERVICIO[servicio.icon], `${servicio.id} no tiene ícono`).toBeDefined();
+    }
+    const icono = (clave: "app-contable" | "app-jobs", size: number) =>
+      renderToStaticMarkup(createElement(ICONOS_SERVICIO[clave], { size }));
+    expect(SERVICES.find((s) => s.id === "contable")?.icon).toBe("app-contable");
+    expect(SERVICES.find((s) => s.id === "jobs")?.icon).toBe("app-jobs");
+    // La fila usa 17 px: Jobs respeta el tamaño, Contable no baja de 20.
+    expect(icono("app-jobs", 17)).toMatch(/^<svg[^>]*width="17"/);
+    expect(icono("app-contable", 17)).toMatch(/^<svg[^>]*width="20"/);
+    expect(icono("app-contable", 24)).toMatch(/^<svg[^>]*width="24"/);
   });
 
   it("una sola tarjeta es la destacada", () => {
