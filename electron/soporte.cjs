@@ -4,6 +4,7 @@ const { app, ipcMain } = require("electron");
 const os = require("node:os");
 const auth = require("./auth.cjs");
 const logica = require("./soporteLogica.cjs");
+const { PEDIR_CON_SESION } = require("./pedidoConSesion.cjs");
 
 /**
  * Soporte: chat de tickets dentro del launcher.
@@ -47,14 +48,10 @@ function fallo(status, datos) {
  */
 async function pedir(ruta, metodo = "GET", cuerpo) {
   const r = await auth.enPagina(`(async () => {
-    const token = localStorage.getItem('access_token');
-    const res = await fetch(${JSON.stringify(ruta)}, {
+    ${PEDIR_CON_SESION}
+    const res = await pedirConSesion(${JSON.stringify(ruta)}, {
       method: ${JSON.stringify(metodo)},
-      credentials: 'include', cache: 'no-store',
-      headers: {
-        ...(token ? { Authorization: 'Bearer ' + token } : {}),
-        ${cuerpo ? "'Content-Type': 'application/json'," : ""}
-      },${cuerpo ? `\n      body: ${JSON.stringify(JSON.stringify(cuerpo))},` : ""}
+      headers: {${cuerpo ? " 'Content-Type': 'application/json' " : ""}},${cuerpo ? `\n      body: ${JSON.stringify(JSON.stringify(cuerpo))},` : ""}
     });
     return { status: res.status, datos: await res.json().catch(() => null) };
   })()`);

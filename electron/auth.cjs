@@ -4,6 +4,7 @@ const { app, ipcMain, session, BrowserWindow, shell } = require("electron");
 const diagnostics = require("./diagnostics.cjs");
 const oauthSistema = require("./oauth-sistema.cjs");
 const sesionNavegador = require("./sesion-navegador.cjs");
+const { PEDIR_CON_SESION } = require("./pedidoConSesion.cjs");
 
 /**
  * Cliente OAuth de Google para el login en el navegador del sistema. Es un
@@ -215,29 +216,8 @@ async function enPagina(expresion) {
 async function perfil() {
   try {
     const r = await enPagina(`(async () => {
-      const token = localStorage.getItem('access_token');
-      const cabeceras = token ? { Authorization: 'Bearer ' + token } : {};
-      let res = await fetch('/api/auth/me', {
-        credentials: 'include', cache: 'no-store', headers: cabeceras,
-      });
-
-      // Token vencido: un intento de refresh con la cookie refresh_token.
-      if (res.status === 401) {
-        try {
-          const ref = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' });
-          if (ref.ok) {
-            const datos = await ref.json().catch(() => ({}));
-            if (datos.access_token) {
-              localStorage.setItem('access_token', datos.access_token);
-              res = await fetch('/api/auth/me', {
-                credentials: 'include', cache: 'no-store',
-                headers: { Authorization: 'Bearer ' + datos.access_token },
-              });
-            }
-          }
-        } catch {}
-      }
-
+      ${PEDIR_CON_SESION}
+      const res = await pedirConSesion('/api/auth/me');
       if (!res.ok) return { status: res.status, user: null };
       return { status: res.status, user: await res.json().catch(() => null) };
     })()`);
@@ -384,26 +364,9 @@ async function logout() {
  */
 function pedirApi(ruta, metodo = "GET") {
   return enPagina(`(async () => {
-    let token = localStorage.getItem('access_token');
-    if (!token) return { status: 0 };
-    const pedir = () => fetch(${JSON.stringify(ruta)}, {
-      method: ${JSON.stringify(metodo)},
-      credentials: 'include',
-      cache: 'no-store',
-      headers: { Authorization: 'Bearer ' + token },
-    });
-    let res = await pedir();
-    if (res.status === 401) {
-      try {
-        const ref = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' });
-        const datos = ref.ok ? await ref.json().catch(() => ({})) : {};
-        if (datos.access_token) {
-          token = datos.access_token;
-          localStorage.setItem('access_token', token);
-          res = await pedir();
-        }
-      } catch {}
-    }
+    ${PEDIR_CON_SESION}
+    if (!localStorage.getItem('access_token')) return { status: 0 };
+    const res = await pedirConSesion(${JSON.stringify(ruta)}, { method: ${JSON.stringify(metodo)} });
     const datos = await res.json().catch(() => null);
     return { status: res.status, datos };
   })()`);
@@ -461,38 +424,13 @@ async function marcarNotificaciones(id) {
 async function notificaciones() {
   try {
     const r = await enPagina(`(async () => {
-      let token = localStorage.getItem('access_token');
-      if (!token) return { count: 0, autenticado: false };
-
-      const pedir = (ruta) => fetch(ruta, {
-        credentials: 'include',
-        cache: 'no-store',
-        headers: { Authorization: 'Bearer ' + token },
-      });
-
-      // Token vencido: un solo intento de refresh y se repite el pedido.
-      let renovado = false;
-      const conRenovacion = async (ruta) => {
-        let res = await pedir(ruta);
-        if (res.status !== 401 || renovado) return res;
-        renovado = true;
-        try {
-          const ref = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' });
-          if (!ref.ok) return res;
-          const datos = await ref.json().catch(() => ({}));
-          if (!datos.access_token) return res;
-          token = datos.access_token;
-          localStorage.setItem('access_token', token);
-          return pedir(ruta);
-        } catch {
-          return res;
-        }
-      };
+      ${PEDIR_CON_SESION}
+      if (!localStorage.getItem('access_token')) return { count: 0, autenticado: false };
 
       // Primero el contador del backend; si no está, se cuentan las no leídas
       // de la lista (que es como lo hace la propia web).
       try {
-        const res = await conRenovacion('/api/v1/notifications/count');
+        const res = await pedirConSesion('/api/v1/notifications/count');
         if (res.status === 401) return { count: 0, autenticado: false };
         if (res.ok) {
           const datos = await res.json().catch(() => null);
@@ -502,7 +440,7 @@ async function notificaciones() {
       } catch {}
 
       try {
-        const res = await conRenovacion('/api/v1/notifications?unread_only=true');
+        const res = await pedirConSesion('/api/v1/notifications?unread_only=true');
         if (res.status === 401) return { count: 0, autenticado: false };
         if (res.ok) {
           const datos = await res.json().catch(() => null);

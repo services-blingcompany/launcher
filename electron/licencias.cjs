@@ -10,6 +10,7 @@ const auth = require("./auth.cjs");
 const logica = require("./licenciasLogica.cjs");
 const equipo = require("./equipo.cjs");
 const { esAliasRequerido } = require("./paseNavegador.cjs");
+const { PEDIR_CON_SESION } = require("./pedidoConSesion.cjs");
 
 /**
  * Licencias de apps: catálogo remoto, descarga de binarios y apertura de
@@ -83,14 +84,11 @@ function aviso(payload) {
  */
 async function getBackend(ruta, metodo = "GET", cuerpo = null) {
   const r = await auth.enPagina(`(async () => {
-    const token = localStorage.getItem('access_token');
+    ${PEDIR_CON_SESION}
     const cuerpo = ${JSON.stringify(cuerpo)};
-    const headers = token ? { Authorization: 'Bearer ' + token } : {};
-    if (cuerpo) headers['Content-Type'] = 'application/json';
-    const res = await fetch(${JSON.stringify(ruta)}, {
+    const res = await pedirConSesion(${JSON.stringify(ruta)}, {
       method: ${JSON.stringify(metodo)},
-      credentials: 'include', cache: 'no-store',
-      headers,
+      headers: cuerpo ? { 'Content-Type': 'application/json' } : {},
       body: cuerpo ? JSON.stringify(cuerpo) : undefined,
     });
     return { status: res.status, datos: await res.json().catch(() => null) };
