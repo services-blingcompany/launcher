@@ -6,6 +6,7 @@ import type {
   LicenciaInstalada,
   LicenciaProgreso,
 } from "../bling";
+import { conReintentos } from "../lib/conReintentos";
 
 /** Progreso visible de una descarga en curso. */
 export type EstadoDescarga = { percent: number; transferidos: number; total: number };
@@ -62,16 +63,16 @@ export function useLicencias(user: BlingUser | null) {
   const userId = user?.id ?? null;
 
   // ── Catálogo: al entrar y con cada cambio de sesión ──
+  // Si falla (sin conexión, Bling que no responde) se vuelve a pedir solo: antes
+  // las apps quedaban sin licencia hasta reabrir el launcher.
   useEffect(() => {
-    let vivo = true;
     if (userId === null) {
       setApps({});
       setGuardadas({});
       setEjecutables({});
       return;
     }
-    void window.bling.licenciasCatalogo().then((r) => {
-      if (!vivo) return;
+    return conReintentos(window.bling.licenciasCatalogo, (r) => {
       if (!r.ok) {
         setApps({});
         return;
@@ -81,9 +82,6 @@ export function useLicencias(user: BlingUser | null) {
       setApps(porKey);
       setPlataforma(r.plataforma ?? "win-x64");
     });
-    return () => {
-      vivo = false;
-    };
   }, [userId]);
 
   // ── Qué hay ya descargado en disco (por cada app con binarios) ──
